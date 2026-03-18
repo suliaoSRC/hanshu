@@ -1,0 +1,680 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>函数图像绘制工具</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <!-- 统一的 Tailwind 配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        secondary: '#8b5cf6',
+                        accent: '#ef4444',
+                        neutral: '#f3f4f6',
+                        'neutral-dark': '#1f2937'
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .btn {
+                @apply px-4 py-2 rounded-md font-medium transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2;
+            }
+            .btn-primary {
+                @apply bg-primary text-white hover:bg-blue-600 focus:ring-blue-500;
+            }
+            .btn-secondary {
+                @apply bg-secondary text-white hover:bg-purple-600 focus:ring-purple-500;
+            }
+            .btn-accent {
+                @apply bg-accent text-white hover:bg-red-600 focus:ring-red-500;
+            }
+            .input-control {
+                @apply w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent;
+            }
+            .slider {
+                @apply w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer;
+            }
+            .slider::-webkit-slider-thumb {
+                @apply appearance-none w-4 h-4 rounded-full bg-primary;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- 顶部导航栏 -->
+    <header class="bg-white shadow-sm">
+        <div class="container mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i class="fa fa-line-chart text-primary text-2xl"></i>
+                <h1 class="text-xl font-bold text-gray-800">函数图像绘制工具</h1>
+            </div>
+            <div class="flex items-center space-x-4">
+                <button id="resetBtn" class="btn btn-secondary">
+                    <i class="fa fa-refresh mr-1"></i> 重置
+                </button>
+                <button id="helpBtn" class="btn btn-primary">
+                    <i class="fa fa-question-circle mr-1"></i> 帮助
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要内容区域 -->
+    <main class="container mx-auto px-4 py-6">
+        <div class="flex flex-col lg:flex-row gap-6">
+            <!-- 左侧绘图区域 -->
+            <div class="lg:w-3/4 bg-white rounded-lg shadow-sm p-4">
+                <div class="bg-neutral rounded-lg overflow-hidden" style="height: 400px;">
+                    <canvas id="functionChart" class="w-full h-full"></canvas>
+                </div>
+                <div class="mt-4 flex justify-between items-center text-sm text-gray-600">
+                    <div class="flex items-center space-x-4">
+                        <div class="flex items-center">
+                            <span class="inline-block w-3 h-3 bg-accent rounded-sm mr-1"></span>
+                            <span>洗涤上限</span>
+                        </div>
+                        <div class="flex items-center">
+                            <span class="inline-block w-3 h-3 bg-primary rounded-sm mr-1"></span>
+                            <span>洗净下限</span>
+                        </div>
+                        <div class="flex items-center">
+                            <span class="inline-block w-3 h-3 bg-secondary rounded-sm mr-1"></span>
+                            <span>洗涤程序</span>
+                        </div>
+                    </div>
+                    <div>
+                        <span id="areaInfo" class="font-medium">洗涤上限面积: 0.00, 洗净下限面积: 0.00</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 右侧快速调整区域 -->
+            <div class="lg:w-1/4 bg-white rounded-lg shadow-sm p-4">
+                <h3 class="text-md font-medium text-gray-700 mb-4">快速调整</h3>
+                
+                <!-- 洗涤上限快速调整 -->
+                <div class="mb-6">
+                    <h4 class="text-sm font-medium text-gray-700 mb-2 flex items-center">
+                        <span class="inline-block w-3 h-3 bg-accent rounded-sm mr-1"></span>
+                        洗涤上限偏移
+                    </h4>
+                    <div class="space-y-2">
+                        <input type="range" id="redCurveOffset" min="-3" max="3" step="0.01" value="0" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                        <div class="flex justify-between text-xs text-gray-500">
+                            <span>-3.00</span>
+                            <span id="redCurveOffsetValue">0.00</span>
+                            <span>+3.00</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 洗净下限快速调整 -->
+                <div class="mb-6">
+                    <h4 class="text-sm font-medium text-gray-700 mb-2 flex items-center">
+                        <span class="inline-block w-3 h-3 bg-primary rounded-sm mr-1"></span>
+                        洗净下限偏移
+                    </h4>
+                    <div class="space-y-2">
+                        <input type="range" id="blueCurveOffset" min="-3" max="3" step="0.01" value="0" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                        <div class="flex justify-between text-xs text-gray-500">
+                            <span>-3.00</span>
+                            <span id="blueCurveOffsetValue">0.00</span>
+                            <span>+3.00</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 洗涤程序设置 -->
+                <div class="mb-6">
+                    <h4 class="text-sm font-medium text-gray-700 mb-2 flex items-center">
+                        <span class="inline-block w-3 h-3 bg-secondary rounded-sm mr-1"></span>
+                        洗涤程序设置
+                    </h4>
+                    <div class="space-y-3">
+                        <div>
+                            <label for="purpleLineCount" class="block text-xs text-gray-600 mb-1">程序数量</label>
+                            <input type="number" id="purpleLineCount" min="1" max="10" value="5" class="input-control">
+                        </div>
+                        <div>
+                            <label for="purpleLineSpacing" class="block text-xs text-gray-600 mb-1">程序间距</label>
+                            <input type="range" id="purpleLineSpacing" min="0.1" max="0.5" step="0.05" value="0.4" class="slider">
+                            <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                <span>密集</span>
+                                <span id="spacingValue">0.4</span>
+                                <span>稀疏</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 按钮区域 -->
+                <div class="flex flex-col space-y-3">
+                    <button id="applySettings" class="btn btn-primary">
+                        <i class="fa fa-check mr-1"></i> 应用设置
+                    </button>
+                    <button id="resetOffsetBtn" class="btn btn-secondary">
+                        <i class="fa fa-refresh mr-1"></i> 重置偏移
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 控制点调整区域 -->
+        <div class="mt-6 bg-white rounded-lg shadow-sm p-4">
+            <h2 class="text-lg font-semibold text-gray-800 mb-4">参数调整</h2>
+            
+            <div class="flex flex-col md:flex-row gap-6">
+                <!-- 左侧：洗涤上限（红色）控制点 -->
+                <div class="md:w-1/2">
+                    <h3 class="text-md font-medium text-gray-700 mb-2 flex items-center">
+                        <span class="inline-block w-3 h-3 bg-accent rounded-sm mr-1"></span>
+                        洗涤上限控制点
+                    </h3>
+                    <div id="redPoints" class="space-y-3">
+                        <!-- 红色折线控制点将通过JS动态生成 -->
+                    </div>
+                </div>
+                
+                <!-- 右侧：洗净下限（蓝色）控制点 -->
+                <div class="md:w-1/2">
+                    <h3 class="text-md font-medium text-gray-700 mb-2 flex items-center">
+                        <span class="inline-block w-3 h-3 bg-primary rounded-sm mr-1"></span>
+                        洗净下限控制点
+                    </h3>
+                    <div id="bluePoints" class="space-y-3">
+                        <!-- 蓝色折线控制点将通过JS动态生成 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 帮助模态框 -->
+    <div id="helpModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-lg shadow-lg max-w-2xl w-full mx-4 max-h-[80vh] overflow-y-auto">
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold text-gray-800">使用帮助</h2>
+                    <button id="closeHelpBtn" class="text-gray-500 hover:text-gray-700">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <h3 class="text-lg font-medium text-gray-700 mb-2">基本功能</h3>
+                        <p class="text-gray-600">本工具可以绘制包含洗涤上限（红色）、洗净下限（蓝色）和多条洗涤程序（紫色）的函数图像。洗涤上限与洗净下限可以交叉，而洗涤程序相对平行且略有波动，相互之间不交叉。洗涤上限与上方横坐标围成的区域用半透明红色填充，洗净下限与下方横坐标围成的区域用半透明蓝色填充。</p>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-medium text-gray-700 mb-2">调整方法</h3>
+                        <ul class="list-disc list-inside space-y-2 text-gray-600">
+                            <li>使用图像下方控制面板中的滑块调整洗涤上限和洗净下限各点的Y值</li>
+                            <li>使用右侧的快速调整滑块整体调整曲线的偏移</li>
+                            <li>调整洗涤程序的数量和间距</li>
+                            <li>点击"应用设置"按钮更新图像</li>
+                            <li>点击"重置"按钮恢复默认设置</li>
+                            <li>点击"重置偏移"按钮恢复曲线的原始位置</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 初始化变量
+        const POINT_COUNT = 5; // 横坐标点数量
+        let redPoints = [];   // 红色折线点（洗涤上限）
+        let bluePoints = [];  // 蓝色折线点（洗净下限）
+        let purpleLines = []; // 紫色辅助线（洗涤程序）
+        let chart = null;     // Chart.js实例
+        let originalRedPointsY = []; // 保存原始红色点的Y值
+        let originalBluePointsY = []; // 保存原始蓝色点的Y值
+
+        // 初始化数据点
+        function initializePoints() {
+            // 初始化红色折线点（洗涤上限）
+            redPoints = [
+                { x: '0', y: 1.6 },
+                { x: '1', y: 1.9 },
+                { x: '2', y: 1.5 },
+                { x: '3', y: 2.0 },
+                { x: '4', y: 1.95 }
+            ];
+            
+            // 初始化蓝色折线点（洗净下限）
+            bluePoints = [
+                { x: '0', y: 3.3 },
+                { x: '1', y: 3.6 },
+                { x: '2', y: 3.0 },
+                { x: '3', y: 3.4 },
+                { x: '4', y: 3.1 }
+            ];
+            
+            // 保存原始点数据
+            saveOriginalPoints();
+            
+            // 初始化紫色辅助线
+            updatePurpleLines(5, 0.4);
+        }
+
+        // 保存原始点的Y值用于偏移计算
+        function saveOriginalPoints() {
+            originalRedPointsY = redPoints.map(point => point.y);
+            originalBluePointsY = bluePoints.map(point => point.y);
+        }
+
+        // 更新紫色辅助线（洗涤程序）
+        function updatePurpleLines(count, spacing) {
+            purpleLines = [];
+            
+            // 基础y值范围
+            const baseMinY = 1.0;
+            const baseMaxY = 4.0;
+            const range = baseMaxY - baseMinY;
+            
+            // 计算每条线的基础y值（确保平行分布）
+            const baseYValues = [];
+            for (let i = 0; i < count; i++) {
+                const baseY = baseMinY + (range / (count + 1)) * (i + 1);
+                baseYValues.push(baseY);
+            }
+            
+            // 生成相对平行略有波动的紫色折线
+            for (let i = 0; i < count; i++) {
+                const purpleLine = [];
+                const baseY = baseYValues[i];
+                
+                for (let x = 0; x < POINT_COUNT; x++) {
+                    const waveFrequency = 0.5 + (i % 3) * 0.2;
+                    const waveAmplitude = 0.15 + (spacing * 0.1);
+                    const wavePhase = i * 1.5;
+                    
+                    const fluctuation = Math.sin(x * waveFrequency + wavePhase) * waveAmplitude;
+                    let y = baseY + fluctuation;
+                    
+                    // 确保y值在有效范围内
+                    y = Math.max(0.25, Math.min(4.75, y));
+                    
+                    purpleLine.push({ x: x.toString(), y });
+                }
+                
+                purpleLines.push({
+                    label: `洗涤程序 ${i + 1}`,
+                    data: purpleLine,
+                    borderColor: '#8b5cf6',
+                    borderWidth: 1,
+                    borderDash: [5, 5],
+                    pointRadius: 0,
+                    fill: false
+                });
+            }
+            
+            // 确保紫色折线之间不交叉
+            ensurePurpleLinesNoCrossing();
+        }
+
+        // 确保紫色折线之间不交叉
+        function ensurePurpleLinesNoCrossing() {
+            for (let x = 0; x < POINT_COUNT; x++) {
+                const xStr = x.toString();
+                const pointsAtX = purpleLines.map((line, index) => ({
+                    index,
+                    y: line.data.find(p => p.x === xStr).y
+                }));
+                
+                pointsAtX.sort((a, b) => a.y - b.y);
+                
+                for (let i = 0; i < pointsAtX.length - 1; i++) {
+                    const current = pointsAtX[i];
+                    const next = pointsAtX[i + 1];
+                    
+                    if (next.y - current.y < 0.4) {
+                        const avg = (current.y + next.y) / 2;
+                        const adjustment = 0.2;
+                        
+                        purpleLines[current.index].data.find(p => p.x === xStr).y = avg - adjustment;
+                        purpleLines[next.index].data.find(p => p.x === xStr).y = avg + adjustment;
+                    }
+                }
+            }
+        }
+
+        // 应用曲线偏移
+        function applyCurveOffset(points, originalPointsY, offset) {
+            points.forEach((point, index) => {
+                let newY = originalPointsY[index] + offset;
+                newY = Math.max(0, Math.min(5, newY));
+                point.y = newY;
+            });
+            
+            updateControlPointsDisplay();
+            updateChart();
+        }
+
+        // 更新控制点显示
+        function updateControlPointsDisplay() {
+            redPoints.forEach((point, index) => {
+                const slider = document.getElementById(`redPoint${index}`);
+                const valueDisplay = document.getElementById(`redPoint${index}Value`);
+                
+                if (slider && valueDisplay) {
+                    slider.value = point.y;
+                    valueDisplay.textContent = point.y.toFixed(2);
+                }
+            });
+            
+            bluePoints.forEach((point, index) => {
+                const slider = document.getElementById(`bluePoint${index}`);
+                const valueDisplay = document.getElementById(`bluePoint${index}Value`);
+                
+                if (slider && valueDisplay) {
+                    slider.value = point.y;
+                    valueDisplay.textContent = point.y.toFixed(2);
+                }
+            });
+        }
+
+        // 计算围成的面积（使用梯形法则）
+        function calculateArea(points) {
+            let area = 0;
+            for (let i = 0; i < points.length - 1; i++) {
+                const width = parseInt(points[i+1].x) - parseInt(points[i].x);
+                const height = points[i].y + points[i+1].y;
+                area += (width * height) / 2;
+            }
+            return area;
+        }
+
+        // 更新面积显示
+        function updateAreaInfo() {
+            const redArea = calculateArea(redPoints);
+            const blueArea = calculateArea(bluePoints);
+            document.getElementById('areaInfo').textContent = 
+                `洗涤上限面积: ${redArea.toFixed(2)}, 洗净下限面积: ${blueArea.toFixed(2)}`;
+        }
+
+        // 初始化图表
+        function initializeChart() {
+            const ctx = document.getElementById('functionChart').getContext('2d');
+            
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    datasets: [
+                        // 洗涤上限（红色折线）
+                        {
+                            label: '洗涤上限',
+                            data: redPoints,
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.2)',
+                            borderWidth: 2,
+                            pointBackgroundColor: '#ef4444',
+                            pointRadius: 5,
+                            pointHoverRadius: 7,
+                            fill: {
+                                target: 2,
+                                above: 'rgba(239, 68, 68, 0.2)'
+                            }
+                        },
+                        // 洗净下限（蓝色折线）
+                        {
+                            label: '洗净下限',
+                            data: bluePoints,
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                            borderWidth: 2,
+                            pointBackgroundColor: '#3b82f6',
+                            pointRadius: 5,
+                            pointHoverRadius: 7,
+                            fill: {
+                                target: 3,
+                                below: 'rgba(59, 130, 246, 0.2)'
+                            }
+                        },
+                        // 上方边界线（用于红色面积填充）
+                        {
+                            label: '上边界',
+                            data: ['0', '1', '2', '3', '4'].map(x => ({ x, y: 5 })),
+                            borderColor: 'rgba(0, 0, 0, 0)',
+                            backgroundColor: 'rgba(0, 0, 0, 0)',
+                            borderWidth: 0,
+                            pointRadius: 0,
+                            fill: false
+                        },
+                        // 下方边界线（用于蓝色面积填充）
+                        {
+                            label: '下边界',
+                            data: ['0', '1', '2', '3', '4'].map(x => ({ x, y: 0 })),
+                            borderColor: 'rgba(0, 0, 0, 0)',
+                            backgroundColor: 'rgba(0, 0, 0, 0)',
+                            borderWidth: 0,
+                            pointRadius: 0,
+                            fill: false
+                        },
+                        ...purpleLines
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            type: 'category',
+                            position: 'bottom',
+                            labels: ['0', '1', '2', '3', '4'],
+                            grid: {
+                                display: true,
+                                color: 'rgba(0, 0, 0, 0.05)'
+                            }
+                        },
+                        y: {
+                            min: 0,
+                            max: 5,
+                            ticks: {
+                                stepSize: 1
+                            },
+                            grid: {
+                                display: true,
+                                color: 'rgba(0, 0, 0, 0.05)'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    animation: {
+                        duration: 0 // 禁用所有动画
+                    }
+                }
+            });
+        }
+
+        // 更新图表数据
+        function updateChart() {
+            chart.data.datasets[0].data = redPoints;
+            chart.data.datasets[1].data = bluePoints;
+            
+            // 更新紫色辅助线
+            const purpleLineCount = parseInt(document.getElementById('purpleLineCount').value);
+            const purpleLineSpacing = parseFloat(document.getElementById('purpleLineSpacing').value);
+            updatePurpleLines(purpleLineCount, purpleLineSpacing);
+            
+            // 保留前4个数据集（红、蓝、上边界、下边界），替换其余的紫色辅助线
+            chart.data.datasets = chart.data.datasets.slice(0, 4).concat(purpleLines);
+            
+            // 更新面积信息
+            updateAreaInfo();
+            
+            chart.update();
+        }
+
+        // 初始化控制面板
+        function initializeControls() {
+            const redPointsContainer = document.getElementById('redPoints');
+            const bluePointsContainer = document.getElementById('bluePoints');
+            
+            // 清空容器
+            redPointsContainer.innerHTML = '';
+            bluePointsContainer.innerHTML = '';
+            
+            // 生成红色折线控制点
+            redPoints.forEach((point, index) => {
+                const pointControl = document.createElement('div');
+                pointControl.innerHTML = `
+                    <label for="redPoint${index}" class="block text-sm text-gray-600 mb-1">
+                        点 ${index + 1}
+                    </label>
+                    <input type="range" id="redPoint${index}" min="0" max="5" step="0.01" 
+                           value="${point.y}" class="slider">
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span>0</span>
+                        <span id="redPoint${index}Value">${point.y.toFixed(2)}</span>
+                        <span>5</span>
+                    </div>
+                `;
+                redPointsContainer.appendChild(pointControl);
+                
+                // 添加事件监听器
+                const slider = document.getElementById(`redPoint${index}`);
+                const valueDisplay = document.getElementById(`redPoint${index}Value`);
+                
+                slider.addEventListener('input', () => {
+                    const value = parseFloat(slider.value);
+                    redPoints[index].y = value;
+                    valueDisplay.textContent = value.toFixed(2);
+                });
+            });
+            
+            // 生成蓝色折线控制点
+            bluePoints.forEach((point, index) => {
+                const pointControl = document.createElement('div');
+                pointControl.innerHTML = `
+                    <label for="bluePoint${index}" class="block text-sm text-gray-600 mb-1">
+                        点 ${index + 1}
+                    </label>
+                    <input type="range" id="bluePoint${index}" min="0" max="5" step="0.01" 
+                           value="${point.y}" class="slider">
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span>0</span>
+                        <span id="bluePoint${index}Value">${point.y.toFixed(2)}</span>
+                        <span>5</span>
+                    </div>
+                `;
+                bluePointsContainer.appendChild(pointControl);
+                
+                // 添加事件监听器
+                const slider = document.getElementById(`bluePoint${index}`);
+                const valueDisplay = document.getElementById(`bluePoint${index}Value`);
+                
+                slider.addEventListener('input', () => {
+                    const value = parseFloat(slider.value);
+                    bluePoints[index].y = value;
+                    valueDisplay.textContent = value.toFixed(2);
+                });
+            });
+            
+            // 紫色辅助线间距显示
+            const spacingSlider = document.getElementById('purpleLineSpacing');
+            const spacingValue = document.getElementById('spacingValue');
+            
+            spacingSlider.addEventListener('input', () => {
+                spacingValue.textContent = spacingSlider.value;
+            });
+            
+            // 应用设置按钮
+            document.getElementById('applySettings').addEventListener('click', updateChart);
+            
+            // 重置按钮
+            document.getElementById('resetBtn').addEventListener('click', () => {
+                initializePoints();
+                initializeControls();
+                updateChart();
+                
+                // 重置偏移滑块
+                document.getElementById('redCurveOffset').value = 0;
+                document.getElementById('blueCurveOffset').value = 0;
+                document.getElementById('redCurveOffsetValue').textContent = '0.00';
+                document.getElementById('blueCurveOffsetValue').textContent = '0.00';
+            });
+            
+            // 快速调整滑块事件监听器
+            document.getElementById('redCurveOffset').addEventListener('input', (e) => {
+                const offset = parseFloat(e.target.value);
+                document.getElementById('redCurveOffsetValue').textContent = offset.toFixed(2);
+                applyCurveOffset(redPoints, originalRedPointsY, offset);
+            });
+            
+            document.getElementById('blueCurveOffset').addEventListener('input', (e) => {
+                const offset = parseFloat(e.target.value);
+                document.getElementById('blueCurveOffsetValue').textContent = offset.toFixed(2);
+                applyCurveOffset(bluePoints, originalBluePointsY, offset);
+            });
+            
+            // 重置偏移按钮
+            document.getElementById('resetOffsetBtn').addEventListener('click', () => {
+                document.getElementById('redCurveOffset').value = 0;
+                document.getElementById('blueCurveOffset').value = 0;
+                document.getElementById('redCurveOffsetValue').textContent = '0.00';
+                document.getElementById('blueCurveOffsetValue').textContent = '0.00';
+                
+                // 恢复原始点数据
+                redPoints.forEach((point, index) => {
+                    point.y = originalRedPointsY[index];
+                });
+                bluePoints.forEach((point, index) => {
+                    point.y = originalBluePointsY[index];
+                });
+                
+                // 更新控制点显示
+                updateControlPointsDisplay();
+                
+                // 更新图表
+                updateChart();
+            });
+            
+            // 帮助模态框
+            const helpModal = document.getElementById('helpModal');
+            const helpBtn = document.getElementById('helpBtn');
+            const closeHelpBtn = document.getElementById('closeHelpBtn');
+            
+            helpBtn.addEventListener('click', () => {
+                helpModal.classList.remove('hidden');
+            });
+            
+            closeHelpBtn.addEventListener('click', () => {
+                helpModal.classList.add('hidden');
+            });
+            
+            // 点击模态框外部关闭
+            helpModal.addEventListener('click', (e) => {
+                if (e.target === helpModal) {
+                    helpModal.classList.add('hidden');
+                }
+            });
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            initializePoints();
+            initializeControls();
+            initializeChart();
+            updateAreaInfo();
+        });
+    </script>
+</body>
+</html>
